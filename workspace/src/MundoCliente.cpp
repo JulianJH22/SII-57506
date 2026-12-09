@@ -20,10 +20,7 @@
 
 CMundoCliente::CMundoCliente()
 {
-	fd_sc = -1;
-    fd_cs = -1;
     fd_bot = -1;
-
     n_j = 0;
     dat = dat2 = NULL;
     puntos1 = 0;
@@ -35,9 +32,7 @@ CMundoCliente::CMundoCliente()
 
 CMundoCliente::~CMundoCliente()
 {
-	if (fd_sc >= 0) close(fd_sc);
-	if (fd_cs >= 0) close(fd_cs);
-	unlink("F_cs");
+	c_comunicacion.Close();
 }
 
 void CMundoCliente::InitGL()
@@ -133,7 +128,7 @@ void CMundoCliente::OnTimer(int value)
 {	
 	//Actualizar la posicion de los objetos en pantalla
 	char buf[200];
-	ssize_t n = read(fd_sc, buf, sizeof(buf));
+	ssize_t n = c_comunicacion.Receive(buf, sizeof(buf));
 	if (n <= 0) exit(0);
 	sscanf(buf, "%f %f %f %f %f %f %f %f %f %f %d %d", &esfera.centro.x,&esfera.centro.y, &jugador1.x1,&jugador1.y1,&jugador1.x2,&jugador1.y2, &jugador2.x1,&jugador2.y1,&jugador2.x2,&jugador2.y2, &puntos1, &puntos2);
 
@@ -157,11 +152,10 @@ void CMundoCliente::OnTimer(int value)
 	memset(bbot, 0, sizeof(bbot));
 	sprintf(bbot, "%c %d %d %d", k, n_j, dat->accion, dat2->accion);
 	//fprintf(stderr, "Escribo: %s\n", bbot);
-	nn = write(fd_cs, bbot, sizeof(bbot));
+	nn = c_comunicacion.Send(bbot, sizeof(bbot));
 	if (nn < 0) {
-        perror("Error escribiendo en F_cs");
-        close(fd_cs);
-        fd_cs = -1;
+        perror("Error escribiendo en c_comunicacion");
+        c_comunicacion.Close();
     }
 	k = '0';
 }
@@ -202,11 +196,11 @@ void CMundoCliente::Init()
 	jugador2.x1=6;jugador2.y1=-1;
 	jugador2.x2=6;jugador2.y2=1;
 
-	unlink("F_cs");
-	if (mkfifo("F_cs", 0600) < 0) { perror("mkfifo F_cs"); return; }
-
-	if ((fd_sc = open("F_sc", O_RDONLY)) < 0) { perror("open F_sc"); return; }	
-	if ((fd_cs = open("F_cs", O_WRONLY)) < 0) { perror("open F_cs"); return; }
+	char nom[100];
+	c_comunicacion.Connect("127.0.0.1", 4200);
+	std::cout << "Cliente conectado al servidor:" << std::endl;
+	std::cin >> nom;
+	c_comunicacion.Send(nom, sizeof(nom));
 
 	//Proyeccion de memoria compartida para el bot
 	if ((fd_bot = open("F_bot", O_RDWR | O_CREAT | O_TRUNC, 0666)) < 0) {

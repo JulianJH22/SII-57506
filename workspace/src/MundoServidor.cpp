@@ -31,9 +31,8 @@ void CMundoServidor::RecibeComandosJugador()
      while (1) {
             usleep(10);
             char cad[100];
-			ssize_t n = read(fd_cs, cad, sizeof(cad) - 1);
+			ssize_t n = s_comunicacion.Receive(cad, sizeof(cad));
 			if (n <= 0) break;      // el cliente cerró o hubo error
-            cad[n] = '\0';
             unsigned char key;
             sscanf(cad,"%c %d %d %d",&key, &n_j, &accion1, &accion2);
 
@@ -56,8 +55,6 @@ void CMundoServidor::RecibeComandosJugador()
 CMundoServidor::CMundoServidor()
 {
 	fd = -1;
-	fd_sc = -1;
-	fd_cs = -1;
 	n_j = accion1 = accion2 = 0;
 	puntos1 = 0;
 	puntos2 = 0;
@@ -69,9 +66,8 @@ CMundoServidor::~CMundoServidor()
 	pthread_cancel(thid1);
 	pthread_join(thid1, NULL);
 	if (fd >= 0) close(fd);
-	if (fd_sc >= 0) close(fd_sc);
-	if (fd_cs >= 0) close(fd_cs);
-	unlink("F_sc");
+	s_comunicacion.Close();
+	s_conexion.Close();
 	
 }
 
@@ -167,6 +163,7 @@ void CMundoServidor::OnDraw()
 
 void CMundoServidor::OnTimer(int value)
 {	
+	
 	char cad[100];
 
 	jugador1.Mueve(0.025f);
@@ -240,7 +237,7 @@ void CMundoServidor::OnTimer(int value)
 	char buf[200];
 	memset(buf, 0, sizeof(buf));
 	sprintf(buf, "%f %f %f %f %f %f %f %f %f %f %d %d", esfera.centro.x,esfera.centro.y, jugador1.x1,jugador1.y1,jugador1.x2,jugador1.y2,jugador2.x1,jugador2.y1,jugador2.x2,jugador2.y2, puntos1, puntos2);
-	if (fd_sc >= 0) write(fd_sc, buf, sizeof(buf));
+	s_comunicacion.Send(buf, sizeof(buf));
 
 	if (puntos1 >= 3 || puntos2 >= 3) {usleep(250000); exit(0);}
 }
@@ -284,12 +281,15 @@ void CMundoServidor::Init()
 		perror("No puede abrirse el FIFO");
 	}
 
-	//FIFO Servidor-Cliente
-	unlink("F_sc");
-	if (mkfifo("F_sc", 0600) < 0) { perror("mkfifo F_sc"); return; }
+	//Socket Servidor-Cliente
+	s_conexion.InitServer("127.0.0.1", 4200);
+	s_comunicacion = s_conexion.Accept();
 
-	if ((fd_sc = open("F_sc", O_WRONLY)) < 0) { perror("open F_sc"); return; }
-	if ((fd_cs = open("F_cs", O_RDONLY)) < 0) { perror("open F_cs"); return; }
+	char nom[100];
+	s_comunicacion.Receive(nom, sizeof(nom));
+	nom[sizeof(nom) - 1] = '\0';
+	std::cout << "Cliente conectado al servidor: " << nom << std::endl;
+	
 
 	pthread_create(&thid1, NULL, hilo_comandos, this);
 }

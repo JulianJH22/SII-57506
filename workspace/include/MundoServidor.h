@@ -6,6 +6,7 @@
 #define AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_
 
 #include <vector>
+#include <iostream>
 #include <pthread.h>
 #include "Plano.h"
 
@@ -15,14 +16,15 @@
 
 #include "Esfera.h"
 #include "Raqueta.h"
+#include "Socket.h"
 #include "DatosMemCompartida.h"
 
 
 class CMundoServidor  
 {
 	int fd;
-	int fd_sc;
-	int fd_cs;
+	Socket s_conexion;
+	Socket s_comunicacion;
 	int n_j, accion1, accion2;
 	pthread_t thid1;
 public:

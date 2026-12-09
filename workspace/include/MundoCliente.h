@@ -6,6 +6,7 @@
 #define AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_
 
 #include <vector>
+#include <iostream>
 #include "Plano.h"
 
 #if _MSC_VER > 1000
@@ -14,6 +15,7 @@
 
 #include "Esfera.h"
 #include "Raqueta.h"
+#include "Socket.h"
 #include "DatosMemCompartida.h"
 
 
@@ -21,8 +23,7 @@ class CMundoCliente
 {
 	DatosMemCompartida* dat;
 	DatosMemCompartida* dat2;
-	int fd_sc;
-	int fd_cs;
+	Socket c_comunicacion;
 	int fd_bot;
 	int n_j;
 	char k;
