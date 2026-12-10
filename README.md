@@ -66,3 +66,7 @@ En esta práctica se ha creado una nueva rama del repositorio para incorporar el
 Práctica 4.
 
 En esta práctica se ha separado la ejecución del juego del tenis en cliente y servidor. La comunicación entre ambos se realizará por medio de dos tuberías fifos. La conexión con el logger y el control del juego lo realizará el servidor, mientras que la detección de las teclas del jugador la gestionará el cliente, así como la comunicación con los bots.
+
+Práctica 5.
+
+En esta práctica se ha separado la ejecución del juego del tenis en cliente y servidor mediante sockets. La conexión es la misma que en la práctica 4, solo cambia el método. Se ha implementado una función que lanza hilos concurrentes para que el servidor sea capaz de atender a varios clientes a la vez.
