@@ -34,13 +34,6 @@ void* hilo_cliente(void* d)
 	return NULL;
 }
 
-void* hilo_comandos(void* d)
-{
-      CMundoServidor* p=(CMundoServidor*) d;
-      p->GestionaConexiones();
-	  return NULL;
-}
-
 void CMundoServidor::RecibeComandosJugador(int index)
 {
      while (1) {
