@@ -8,6 +8,7 @@
 #include <vector>
 #include <iostream>
 #include <pthread.h>
+#include <string>
 #include "Plano.h"
 
 #if _MSC_VER > 1000
@@ -24,9 +25,12 @@ class CMundoServidor
 {
 	int fd;
 	Socket s_conexion;
-	Socket s_comunicacion;
+	std::vector<Socket> conexiones;
+    std::vector<std::string> nombres;
 	int n_j, accion1, accion2;
 	pthread_t thid1;
+	pthread_mutex_t mtx;
+
 public:
 	void Init();
 	CMundoServidor();
@@ -36,7 +40,8 @@ public:
 	void OnKeyboardDown(unsigned char key, int x, int y);
 	void OnTimer(int value);
 	void OnDraw();	
-	void RecibeComandosJugador();
+	void RecibeComandosJugador(int index);
+    void GestionaConexiones();
 
 	Esfera esfera;
 	std::vector<Plano> paredes;

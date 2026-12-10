@@ -198,7 +198,7 @@ void CMundoCliente::Init()
 
 	char nom[100];
 	c_comunicacion.Connect("127.0.0.1", 4200);
-	std::cout << "Cliente conectado al servidor:" << std::endl;
+	std::cout << "Nombre del cliente conectado al servidor:" << std::endl;
 	std::cin >> nom;
 	c_comunicacion.Send(nom, sizeof(nom));
 

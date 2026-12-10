@@ -18,46 +18,78 @@
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
+struct ArgCliente { CMundoServidor* mundo; int indice; };
+
+void* hilo_conexiones(void* d)
+{
+	((CMundoServidor*)d)->GestionaConexiones();
+	return NULL;
+}
+
+void* hilo_cliente(void* d)
+{
+	ArgCliente* a = (ArgCliente*)d;
+	a->mundo->RecibeComandosJugador(a->indice);
+	delete a;
+	return NULL;
+}
 
 void* hilo_comandos(void* d)
 {
       CMundoServidor* p=(CMundoServidor*) d;
-      p->RecibeComandosJugador();
+      p->GestionaConexiones();
 	  return NULL;
 }
 
-void CMundoServidor::RecibeComandosJugador()
+void CMundoServidor::RecibeComandosJugador(int index)
 {
      while (1) {
             usleep(10);
             char cad[100];
-			ssize_t n = s_comunicacion.Receive(cad, sizeof(cad));
+			ssize_t n = conexiones[index].Receive(cad, sizeof(cad));
 			if (n <= 0) break;      // el cliente cerró o hubo error
             unsigned char key;
             sscanf(cad,"%c %d %d %d",&key, &n_j, &accion1, &accion2);
 
-			if (n_j < 2) { 
-				switch(key){ 
-					case 's': jugador1.velocidad.y=-4; 	break; 
-					case 'w': jugador1.velocidad.y=4; break; 
-				} 
-			}
-
-			if (n_j == 0) { 
-				switch(key){ 
-					case 'l': jugador2.velocidad.y=-4; break; 
-					case 'o': jugador2.velocidad.y=4; break; 
-				} 
+			if(index == 0) {
+				if (key == 'w') jugador1.velocidad.y = 4; else if (key == 's') jugador1.velocidad.y = -4;
+			} else if(index == 1) {
+				if (key == 'w') jugador2.velocidad.y = 4; else if (key == 's') jugador2.velocidad.y = -4;
 			}
       }
+}
+
+void CMundoServidor::GestionaConexiones()
+{
+	while (1) {
+		Socket s = s_conexion.Accept();
+
+		char nom[100];
+		memset(nom, 0, sizeof(nom));
+		if (s.Receive(nom, sizeof(nom)) <= 0) { s.Close(); continue; }
+		nom[sizeof(nom) - 1] = '\0';
+		std::cout << "Cliente conectado al servidor: " << nom << std::endl;
+		
+		pthread_mutex_lock(&mtx);
+		conexiones.push_back(s);
+		nombres.push_back(nom);
+		int indice = conexiones.size() - 1;
+		pthread_mutex_unlock(&mtx);
+
+		ArgCliente* a = new ArgCliente;
+		a->mundo = this;
+		a->indice = indice;
+		pthread_t t;
+		pthread_create(&t, NULL, hilo_cliente, a);
+		pthread_detach(t);
+	}
 }
 
 CMundoServidor::CMundoServidor()
 {
 	fd = -1;
-	n_j = accion1 = accion2 = 0;
-	puntos1 = 0;
-	puntos2 = 0;
+	puntos1 = puntos2 = 0;
+	pthread_mutex_init(&mtx, NULL);
 	Init();
 }
 
@@ -66,9 +98,8 @@ CMundoServidor::~CMundoServidor()
 	pthread_cancel(thid1);
 	pthread_join(thid1, NULL);
 	if (fd >= 0) close(fd);
-	s_comunicacion.Close();
+	for (size_t i = 0; i < conexiones.size(); i++) conexiones[i].Close();
 	s_conexion.Close();
-	
 }
 
 void CMundoServidor::InitGL()
@@ -237,10 +268,13 @@ void CMundoServidor::OnTimer(int value)
 	char buf[200];
 	memset(buf, 0, sizeof(buf));
 	sprintf(buf, "%f %f %f %f %f %f %f %f %f %f %d %d", esfera.centro.x,esfera.centro.y, jugador1.x1,jugador1.y1,jugador1.x2,jugador1.y2,jugador2.x1,jugador2.y1,jugador2.x2,jugador2.y2, puntos1, puntos2);
-	s_comunicacion.Send(buf, sizeof(buf));
 
-	if (puntos1 >= 3 || puntos2 >= 3) {usleep(250000); exit(0);}
-}
+	pthread_mutex_lock(&mtx);
+	for (size_t i = 0; i < conexiones.size(); i++)
+		conexiones[i].Send(buf, sizeof(buf));
+	pthread_mutex_unlock(&mtx);
+
+	if (puntos1 >= 3 || puntos2 >= 3) { usleep(250000); exit(0); }}
 
 void CMundoServidor::OnKeyboardDown(unsigned char key, int x, int y)
 {
@@ -283,14 +317,8 @@ void CMundoServidor::Init()
 
 	//Socket Servidor-Cliente
 	s_conexion.InitServer("127.0.0.1", 4200);
-	s_comunicacion = s_conexion.Accept();
-
-	char nom[100];
-	s_comunicacion.Receive(nom, sizeof(nom));
-	nom[sizeof(nom) - 1] = '\0';
-	std::cout << "Cliente conectado al servidor: " << nom << std::endl;
 	
 
-	pthread_create(&thid1, NULL, hilo_comandos, this);
+	pthread_create(&thid1, NULL, hilo_conexiones, this);
 }
 
